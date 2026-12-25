@@ -1,178 +1,218 @@
 <script setup lang="ts">
-  const titleLink = "adris.dev"
+//const logo = 'adris.dev'
+const links = [
+  { to: '', label: 'About me', opensAboutCard: true },
+  { to: '/#work', label: 'Selected Work', opensAboutCard: false },
+  { to: '/#contact', label: 'Contact', opensAboutCard: false },
+]
 
-  const currentTimeCZ = ref("")
-  const menuOpen = ref(false);
+const MENU_ITEM_DELAY_IN_MILLISECONDS = 150
+const NOTE_OFFSET_X_IN_PIXELS = 64
+const NOTE_OFFSET_Y_IN_PIXELS = 32
 
-  const links = [
-    { to: '/work', label: 'Selected Work', z: 10, bg: 'bg-text-muted', bgHover: 'group-hover/menu:bg-text', rotate: "group-hover:rotate-[2deg]" },
-    { to: '/contact', label: 'Contact', z: 9, bg: 'bg-text', bgHover: 'group-hover/menu:bg-text-muted', rotate: "group-hover:rotate-[-2deg]" },
-  ]
+const route = useRoute()
+const { closeAboutCard, toggleAboutCard } = useAboutCard()
 
-  onMounted(() => {
-    currentTimeCZ.value = new Date().toLocaleTimeString('en-US', { timeZone: 'Europe/Prague' })
-  })
+const isMenuOpen = ref(false)
+const isNoteVisible = ref(false)
+const pragueTime = ref('')
+const mousePosition = reactive({ x: 0, y: 0 })
 
-  const closing = ref(false)
+const topLineClass = computed(() => {
+  if (isMenuOpen.value) {
+    return '-translate-y-1/2 rotate-45'
+  }
+  return '-translate-y-2'
+})
 
-  const toggleMenu = async () => {
-    if (menuOpen.value) {
-      closing.value = true
-      await nextTick()
-      menuOpen.value = false
-      closing.value = false
-    } else {
-      menuOpen.value = true
-    }
+const bottomLineClass = computed(() => {
+  if (isMenuOpen.value) {
+    return '-translate-y-1/2 -rotate-45'
+  }
+  return 'translate-y-1'
+})
+
+const noteVisibilityClass = computed(() => {
+  if (isNoteVisible.value) {
+    return 'scale-100 opacity-100'
+  }
+  return 'scale-80 opacity-0'
+})
+
+const notePositionStyle = computed(() => {
+  return {
+    top: `${mousePosition.y + NOTE_OFFSET_Y_IN_PIXELS}px`,
+    left: `${mousePosition.x + NOTE_OFFSET_X_IN_PIXELS}px`,
+  }
+})
+
+function toggleMenu() {
+  isMenuOpen.value = !isMenuOpen.value
+}
+
+function closeMenu() {
+  isMenuOpen.value = false
+}
+
+function scrollToSectionAgain(linkTarget: string) {
+  const hashIndex = linkTarget.indexOf('#')
+  if (hashIndex === -1) {
+    return
   }
 
-
-
-  const dotCount = 20
-  const middle = (dotCount - 1) / 2
-
-  const dotSize = (i: number) => {
-    const distance = Math.abs(i - middle)
-    return 8 - distance
+  const hash = linkTarget.slice(hashIndex)
+  if (route.hash !== hash) {
+    return
   }
 
-  const mouseX = ref(0);
-  const mouseY = ref(0);
-  const offset = ref(0);
+  const target = getScrollTarget(hash)
+  if (target !== null) {
+    scrollToTarget(target)
+  }
+}
 
-  function updateMouse(e: MouseEvent) {
-    mouseX.value = e.clientX;
-    mouseY.value = e.clientY;
+function handleLinkClick(linkTarget: string) {
+  closeMenu()
+  closeAboutCard()
+  scrollToSectionAgain(linkTarget)
+}
 
+function handleAboutClick() {
+  closeMenu()
+  toggleAboutCard()
+}
+
+function showNote() {
+  isNoteVisible.value = true
+}
+
+function hideNote() {
+  isNoteVisible.value = false
+}
+
+function followMouse(event: MouseEvent) {
+  mousePosition.x = event.clientX
+  mousePosition.y = event.clientY
+}
+
+function getMenuItemStyle(linkIndex: number) {
+  const lastIndex = links.length - 1
+  let delayOrder = linkIndex
+  if (!isMenuOpen.value) {
+    delayOrder = lastIndex - linkIndex
   }
 
-  const hoverOverTime = ref(false)
-  const popupClosing = ref(false)
-
-  const hidePopup = async () => {
-    popupClosing.value = true   // step 1: flip the indexes
-    await nextTick()            // step 2: let the page update
-    hoverOverTime.value = false // step 3: now remove the popup
-    popupClosing.value = false
+  let hiddenOffsetInPercent = 0
+  if (!isMenuOpen.value) {
+    hiddenOffsetInPercent = (linkIndex + 1) * -100
   }
 
-  onMounted(() => {
-    window.addEventListener("mousemove", updateMouse);
-    offset.value = 32;
-  });
+  return {
+    zIndex: links.length - linkIndex,
+    transform: `translateY(${hiddenOffsetInPercent}%)`,
+    transitionDelay: `${delayOrder * MENU_ITEM_DELAY_IN_MILLISECONDS}ms`,
+  }
+}
 
-  onUnmounted(() => {
-    window.removeEventListener("mousemove", updateMouse);
-  });
+function getMenuItemBackgroundClass(linkIndex: number) {
+  const isEven = linkIndex % 2 === 0
+  if (isEven) {
+    return 'bg-text-muted'
+  }
+  return 'bg-text'
+}
 
+onMounted(() => {
+  const now = new Date()
+  pragueTime.value = now.toLocaleTimeString('en-US', { timeZone: 'Europe/Prague' })
+})
 </script>
+
 <template>
-  <nav class="fixed top-0 left-0 z-50 w-full">
-    <div class="w-full relative h-16 bg-text text-background flex justify-between items-center ">
-      <!--LOGO LINK -->
-      <NuxtLink class="cursor-pointer group text-xl bg-text h-full z-20 w-1/3 flex justify-start px-navx py-navy items-center" to="/">
-        <span v-for="(char, index) in titleLink" :key="index" class="inline-block group-hover:-translate-x-2 group-hover:text-accent group-hover:scale-[1.1] duration-300 " :style="{ transitionDelay: `${index * 30}ms` }">
-          {{ char }} <!-- EACH CHAR -->
-        </span>
-      </NuxtLink>
+  <nav class="fixed top-0 left-0 z-50 w-full text-background">
+    <div class="relative z-10 flex h-16 items-center gap-10 bg-text px-navx">
+      <!--
+      <NuxtLink to="/" class="group text-xl">
+        <HoverLetters :text="logo" />
+      </NuxtLink>-->
 
-      <!-- HAMBURGER-->
-      <div class="relative z-10 flex justify-end md:justify-center items-center md:w-96 w-full h-full bg-text text-background px-navx py-navy">
-        <button
-            class="relative w-8 aspect-square cursor-pointer animate-hamburger"
-            @click="toggleMenu"
-        >
-        <span
-            class="absolute left-0 top-1/2 w-full h-1 rounded-xl bg-background origin-center duration-300"
-            :class="menuOpen ? '-translate-y-1/2 rotate-45' : '-translate-y-2'"
-        />
-          <span
-              class="absolute left-0 top-1/2 w-full h-1 rounded-xl bg-background origin-center duration-300"
-              :class="menuOpen ? '-translate-y-1/2 -rotate-45' : 'translate-y-1'"
-          />
-        </button>
-      </div>
-
-      <!-- MENU -->
-      <div class="select-none absolute top-full left-0 w-full z-0 flex flex-col items-center">
-        <div class=" group/menu flex flex-col w-full justify-center items-center gap-0 text-2xl">
-          <GSAPTransition group :hidden="{ yPercent: -200, opacity: 0.8, ease: 'expo.inOut'  }" :stagger="0.15" :duration=".8">
-            <NuxtLink
-                v-for="(link, idx) in (menuOpen ? links : [])"
-
-                :key="link.to"
-                :data-index="closing ? links.length - 1 - idx : idx"
-                :to="link.to"
-                class=" group relative text-background w-full md:w-96  flex justify-center pt-4 pb-6   md:rounded-lg"
-                :class="[link.bg, link.bgHover]"
-                :style="{ zIndex: link.z }"
-                style="transition: 300ms background, 300ms color"
-            >
-              <span
-                  class="group-hover:scale-[1.05]  duration-300"
-                  :class="link.rotate"
-              >
-                {{ link.label }}
-              </span>
-              <span class="absolute left-1/2 -translate-x-1/2 bottom-4 flex items-center gap-1">
-                <span
-                    v-for="(_, i) in dotCount"
-                    :key="i"
-                    class="rounded-full bg-accent scale-0 group-hover:scale-100 transition-transform duration-300"
-
-                    :style="{
-                    width: `${dotSize(i)}px`,
-                    height: `${dotSize(i)}px`,
-                    transitionDelay: `${Math.abs(i - middle) * 25}ms`,
-                  }"
-                />
-              </span>
-            </NuxtLink>
-          </GSAPTransition>
-        </div>
-      </div>
-
-      <!-- TIME -->
-
-      <NuxtLink
-          class="md:flex gap-4 w-1/3 hidden md:visible bg-text px-navx py-navy h-full z-10 justify-end items-center cursor-pointer"
-          @mouseenter="hoverOverTime = true"
-          @mouseleave="hidePopup"
-      >
-        <span class="text-muted w-fit">my time</span>
-        <span class="w-fit">{{currentTimeCZ}}</span>
-      </NuxtLink>
-
-
-
+      <ul class="hidden gap-8 md:flex">
+        <li v-for="link in links" :key="link.label">
+          <button v-if="link.opensAboutCard" type="button" class="group block cursor-pointer py-navy" @click="handleAboutClick">
+            <HoverLetters :text="link.label" />
+          </button>
+          <NuxtLink v-else :to="link.to" class="group block py-navy" @click="handleLinkClick(link.to)">
+            <HoverLetters :text="link.label" />
+          </NuxtLink>
+        </li>
+      </ul>
 
       <div
-          class="z-100 -translate-x-full flex flex-col gap-0.5"
-          :style="{ position: 'fixed', top: `${mouseY + offset}px`, left: `${Math.max(0, mouseX + offset * 2)}px` }"
+          class="ml-auto hidden cursor-pointer items-center gap-4 md:flex"
+          @mouseenter="showNote"
+          @mouseleave="hideNote"
+          @mousemove="followMouse"
       >
-        <GSAPTransition group  :hidden="{scale: 0.8, ease: 'back.out(2.5)'} " :stagger=".3" :duration=".3" >
-         <span
-             v-if="hoverOverTime"
-             key="a"
-             :data-index="0"
-             class="px-2 whitespace-nowrap pointer-events-none bg-accent rounded-sm -rotate-1"
-         >
-            i reply within 24 hours (pinkie promise)
-          </span>
-          <span
-              v-if="hoverOverTime"
-              key="b"
-              :data-index="popupClosing ? 0 : 1"
-
-              class="px-2 whitespace-nowrap pointer-events-none w-fit -rotate-1 bg-text-muted rounded-sm"
-          >
-            usually online between 18:00 - 22:00
-          </span>
-        </GSAPTransition>
+        <span class="text-muted">my time</span>
+        <span>{{ pragueTime }}</span>
+        <span class="relative flex size-3 items-center justify-center" aria-hidden="true">
+          <span class="absolute inset-0 animate-ping rounded-full bg-accent-soft motion-reduce:animate-none" />
+          <span class="relative size-2 animate-blink rounded-full bg-accent motion-reduce:animate-none" />
+        </span>
       </div>
 
+      <button
+          class="relative ml-auto aspect-square w-8 cursor-pointer animate-hamburger md:hidden"
+          :aria-expanded="isMenuOpen"
+          aria-label="Menu"
+          @click="toggleMenu"
+      >
+        <span class="absolute top-1/2 left-0 h-1 w-full rounded-xl bg-background duration-300" :class="topLineClass" />
+        <span class="absolute top-1/2 left-0 h-1 w-full rounded-xl bg-background duration-300" :class="bottomLineClass" />
+      </button>
+    </div>
+
+    <ul class="absolute top-full left-0 w-full text-2xl md:hidden" :inert="!isMenuOpen">
+      <li
+          v-for="(link, linkIndex) in links"
+          :key="link.label"
+          class="relative transition-transform duration-700 ease-[cubic-bezier(.87,0,.13,1)]"
+          :style="getMenuItemStyle(linkIndex)"
+      >
+        <button
+            v-if="link.opensAboutCard"
+            type="button"
+            class="group block w-full cursor-pointer px-navx pt-4 pb-6 text-left"
+            :class="getMenuItemBackgroundClass(linkIndex)"
+            @click="handleAboutClick"
+        >
+          <HoverLetters :text="link.label" />
+        </button>
+        <NuxtLink
+            v-else
+            :to="link.to"
+            class="group block px-navx pt-4 pb-6"
+            :class="getMenuItemBackgroundClass(linkIndex)"
+            @click="handleLinkClick(link.to)"
+        >
+          <HoverLetters :text="link.label" />
+        </NuxtLink>
+      </li>
+    </ul>
+
+    <div class="pointer-events-none fixed z-20 flex -translate-x-full flex-col gap-0.5" :style="notePositionStyle">
+      <span
+          class="w-fit -rotate-1 rounded-sm bg-accent px-2 whitespace-nowrap transition duration-300 ease-[cubic-bezier(.34,1.56,.64,1)]"
+          :class="noteVisibilityClass"
+      >
+        i reply within 24 hours (pinkie promise)
+      </span>
+      <span
+          class="w-fit -rotate-1 rounded-sm bg-text-muted px-2 whitespace-nowrap transition delay-100 duration-300 ease-[cubic-bezier(.34,1.56,.64,1)]"
+          :class="noteVisibilityClass"
+      >
+        usually online between 18:00 - 22:00
+      </span>
     </div>
   </nav>
 </template>
-
-

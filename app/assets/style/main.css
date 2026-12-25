@@ -1,79 +1,84 @@
 @import "tailwindcss";
-@theme{
+
+@theme {
     --color-background: #F9F7F0;
     --color-text: #201F1F;
     --color-accent: #FF5D00;
+    --color-accent-soft: #FFBA92;
     --color-muted: #C7C6C0;
+    --color-subtle: #7A7871;
     --color-faint: #F4F3EC;
     --color-text-muted: #262626;
 
     --font-default: "minute", sans-serif;
-    --animate-fade: fadeIn 500ms;
     --spacing-navx: 2rem;
     --spacing-navy: 1rem;
 
-
     --animate-hamburger: hamburger 300ms ease-in-out;
-    --animate-slide-down: slideDown 300ms ease-in-out;
-
+    --animate-blink: blink 1.4s ease-in-out infinite;
+    --animate-ping: ping 1.4s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
 
-::selection {
-    background: var(--color-accent);
-    color: var(--color-background);
+@property --clip-l {
+    syntax: "<length-percentage>";
+    inherits: true;
+    initial-value: 100%;
 }
 
-html, body {
-    @apply font-default bg-background;
-    min-height: 100vh;
-    height: 300vh;
+@utility grid-lines {
+    background-image:
+        linear-gradient(to right, currentColor var(--grid-line, 1px), transparent 0),
+        linear-gradient(to bottom, currentColor var(--grid-line, 1px), transparent 0);
+}
 
+@utility dotted-line {
+    background-image: radial-gradient(circle, currentColor calc(7 * var(--design-pixel)), transparent calc(7.5 * var(--design-pixel)));
+    background-position: 0 50%;
+    background-size: calc(24 * var(--design-pixel)) 100%;
+    background-repeat: round no-repeat;
 }
 
 :root {
     font-size: 20px;
 }
 
-#__nuxt{
-    @apply w-full h-full;
-    min-height: 100vh;
+html, body {
+    @apply min-h-screen bg-background font-default scroll-smooth;
 }
 
-
-@keyframes fadeIn {
-    from  {
-        opacity: 0;
-    }
-    to {
-        opacity: 1;
-    }
+#__nuxt {
+    @apply min-h-screen w-full;
 }
 
+html.lenis,
+html.lenis body {
+    height: auto;
+}
+
+.lenis [data-lenis-prevent] {
+    overscroll-behavior: contain;
+}
+
+.lenis.lenis-smooth iframe {
+    pointer-events: none;
+}
+
+::selection {
+    @apply bg-accent text-background;
+}
 
 @keyframes hamburger {
-    0% {
-        span{
-            background-color: var(--color-background)
-        }
-
-    }
     50% {
-        span{
-            background-color: var(--color-accent)
-        }
-    }
-    100% {
-        span{
-            background-color: var(--color-background)
+        span {
+            background-color: var(--color-accent);
         }
     }
 }
 
-@keyframes slideDown {
-    from{
-        transform: translateY(-100%);
-    }
-    to{
-        transform: translateY(0);
+@keyframes blink {
+    50% {
+        opacity: 0.7;
+        transform: scale(0.8);
     }
 }
+

@@ -1,26 +1,19 @@
-// https://nuxt.com/docs/api/configuration/nuxt-config
-import tailwindcss from "@tailwindcss/vite";
+import tailwindcss from '@tailwindcss/vite'
 
 export default defineNuxtConfig({
-  modules: ['@nuxt/eslint', '@nuxt/image', 'v-gsap-nuxt'],
+  modules: ['@nuxt/content', '@nuxt/eslint', '@nuxt/image', 'v-gsap-nuxt'],
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
+  devServer: { host: 'localhost' },
   css: ['~/assets/style/main.css'],
   vite: {
-    plugins: [tailwindcss()]
+    plugins: [tailwindcss()],
   },
   app: {
+    baseURL: '/portfolio-v2/',
     head: {
       link: [{ rel: 'stylesheet', href: 'https://use.typekit.net/vso6msv.css' }],
     },
-    baseURL: '/portfolio-v2/'
   },
-  components: [
-    {
-      path: '~/components/',
-      pathPrefix: true
-    }
-  ],
-
-
+  components: [{ path: '~/components/', pathPrefix: true }],
 })

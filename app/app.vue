@@ -1,8 +1,5 @@
-<script>
-
-</script>
-
 <template>
+  <SiteLoader />
   <NuxtLayout>
     <NuxtPage />
   </NuxtLayout>
