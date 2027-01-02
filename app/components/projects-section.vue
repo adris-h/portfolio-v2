@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import type { ProjectsCollectionItem } from '@nuxt/content'
-import { gsap } from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import type { gsap as GsapInstance } from 'gsap'
+import type { ScrollTrigger as ScrollTriggerInstance } from 'gsap/ScrollTrigger'
 import { joinURL } from 'ufo'
-
-gsap.registerPlugin(ScrollTrigger)
+import type { AnimationLibrary } from '~/utils/animation-library'
+import { loadAnimationLibrary } from '~/utils/animation-library'
 
 const DESIGN_WIDTH = 1920
 const DESIGN_HEIGHT = 1080
@@ -13,23 +13,43 @@ const SIDE_CARD_WIDTH = 492
 const CARD_GAP = 48
 const DESKTOP_PROJECT_COUNT = 3
 const MOBILE_PROJECTS_PER_PAGE = 3
+const SCATTER_SEED = 20260112
+const GRID_COLUMNS = 12
+
+interface ScatterPlacement {
+  columnStart: number
+  columnEnd: number
+  row: number
+  shiftInRem: number
+  listWidthInPercent: number
+  listAlignsRight: boolean
+}
 
 const MOBILE_PILL_CLASSES = 'bg-text text-background rounded-[4px] px-[0.3rem] py-[0.1rem] text-[0.8rem] leading-[1.2] whitespace-nowrap'
-const DESKTOP_PILL_CLASSES = 'md:flex md:h-full md:items-center md:rounded-[calc(4*var(--design-pixel))] md:px-[calc(6*var(--design-pixel))] md:py-[calc(4*var(--design-pixel))] md:text-[length:calc(32*var(--design-pixel))] md:leading-none'
+const DESKTOP_PILL_CLASSES = 'desk:flex desk:h-full desk:items-center desk:rounded-[calc(4*var(--design-pixel))] desk:px-[calc(6*var(--design-pixel))] desk:py-[calc(4*var(--design-pixel))] desk:text-[length:calc(32*var(--design-pixel))] desk:leading-none'
 const PILL_CLASSES = `${MOBILE_PILL_CLASSES} ${DESKTOP_PILL_CLASSES}`
 
 const { data: projectData } = await useAsyncData('projects', () => {
-  return queryCollection('projects').order('order', 'ASC').all()
+  if (import.meta.server || import.meta.dev) {
+    return queryCollection('projects').order('order', 'ASC').all()
+  }
+  return Promise.resolve([])
 })
 
+const savedProjects = useState<ProjectsCollectionItem[]>('saved-projects', () => {
+  return []
+})
+
+if (Array.isArray(projectData.value) && projectData.value.length > 0) {
+  savedProjects.value = projectData.value
+}
+
 const projects = computed(() => {
-  if (projectData.value === null || projectData.value === undefined) {
-    return []
-  }
-  return projectData.value
+  return savedProjects.value
 })
 
 const runtimeConfig = useRuntimeConfig()
+const { messages } = useLanguage()
 const baseURL = runtimeConfig.app.baseURL
 
 const sectionElement = ref<HTMLElement | null>(null)
@@ -51,8 +71,111 @@ const nextMobileBatchCount = computed(() => {
   return Math.min(hiddenMobileCount.value, MOBILE_PROJECTS_PER_PAGE)
 })
 
-let scrollTrigger: ScrollTrigger | null = null
+let scrollTrigger: ScrollTriggerInstance | null = null
 let mediaQueries: gsap.MatchMedia | null = null
+let isUnmounted = false
+
+function createRandom(seed: number): () => number {
+  let state = seed
+  return () => {
+    state = (state * 1664525 + 1013904223) % 4294967296
+    return state / 4294967296
+  }
+}
+
+function randomInteger(random: () => number, minimum: number, maximum: number): number {
+  return minimum + Math.floor(random() * (maximum - minimum + 1))
+}
+
+function createListPlacement(random: () => number) {
+  return {
+    listWidthInPercent: randomInteger(random, 78, 100),
+    listAlignsRight: random() < 0.5,
+  }
+}
+
+function buildScatterLayout(projectCount: number): ScatterPlacement[] {
+  const random = createRandom(SCATTER_SEED)
+  const placements: ScatterPlacement[] = []
+  let row = 1
+
+  while (placements.length < projectCount) {
+    const remainingCount = projectCount - placements.length
+    const placesPair = remainingCount > 1 && random() < 0.55
+
+    if (placesPair) {
+      const wideSpan = randomInteger(random, 6, 7)
+      const narrowSpan = randomInteger(random, 4, GRID_COLUMNS - 1 - wideSpan)
+
+      let leftSpan = narrowSpan
+      let rightSpan = wideSpan
+      if (random() < 0.5) {
+        leftSpan = wideSpan
+        rightSpan = narrowSpan
+      }
+
+      const freeColumns = GRID_COLUMNS - leftSpan - rightSpan
+      const leftStart = randomInteger(random, 1, freeColumns)
+      const rightStart = GRID_COLUMNS + 1 - rightSpan
+
+      placements.push({
+        columnStart: leftStart,
+        columnEnd: leftStart + leftSpan,
+        row: row,
+        shiftInRem: 0,
+        ...createListPlacement(random),
+      })
+      placements.push({
+        columnStart: rightStart,
+        columnEnd: rightStart + rightSpan,
+        row: row,
+        shiftInRem: randomInteger(random, 3, 9),
+        ...createListPlacement(random),
+      })
+    }
+    else {
+      const span = randomInteger(random, 6, 8)
+      const start = randomInteger(random, 1, GRID_COLUMNS + 1 - span)
+
+      placements.push({
+        columnStart: start,
+        columnEnd: start + span,
+        row: row,
+        shiftInRem: 0,
+        ...createListPlacement(random),
+      })
+    }
+
+    row = row + 1
+  }
+
+  return placements
+}
+
+const scatterLayout = computed(() => {
+  return buildScatterLayout(projects.value.length)
+})
+
+function getScatterStyle(projectIndex: number) {
+  const placement = scatterLayout.value[projectIndex]
+  if (placement === undefined) {
+    return {}
+  }
+
+  let listMarginLeft = '0'
+  if (placement.listAlignsRight) {
+    listMarginLeft = 'auto'
+  }
+
+  return {
+    '--column-start': String(placement.columnStart),
+    '--column-end': String(placement.columnEnd),
+    '--grid-row': String(placement.row),
+    '--shift': `${placement.shiftInRem}rem`,
+    '--list-width': `${placement.listWidthInPercent}%`,
+    '--list-margin-left': listMarginLeft,
+  }
+}
 
 function getAssetUrl(path: string | undefined): string | undefined {
   if (path === undefined || path === '') {
@@ -84,16 +207,25 @@ function getSiteLabel(project: ProjectsCollectionItem): string {
   return ''
 }
 
-function getCardClasses(projectIndex: number) {
-  return {
-    'max-md:hidden': projectIndex >= mobileVisibleCount.value,
-    'md:hidden': projectIndex >= DESKTOP_PROJECT_COUNT,
+function getCardClasses(projectIndex: number): string {
+  const isHiddenInList = projectIndex >= mobileVisibleCount.value
+  const isHiddenInScroller = projectIndex >= DESKTOP_PROJECT_COUNT
+
+  if (isHiddenInList && isHiddenInScroller) {
+    return 'hidden'
   }
+  if (isHiddenInList) {
+    return 'hidden desk:flex'
+  }
+  if (isHiddenInScroller) {
+    return 'desk:hidden'
+  }
+  return ''
 }
 
 function getCardHeaderClasses(projectIndex: number) {
   return {
-    'md:pointer-events-none': projectIndex !== activeIndex.value,
+    'desk:pointer-events-none': projectIndex !== activeIndex.value,
   }
 }
 
@@ -175,7 +307,11 @@ function scrollToProject(projectIndex: number) {
 
 function handleCardClick(event: MouseEvent, projectIndex: number) {
   const isSideCard = projectIndex !== activeIndex.value
-  if (scrollTrigger !== null && isSideCard) {
+  if (!isSideCard) {
+    return
+  }
+
+  if (scrollTrigger !== null) {
     event.preventDefault()
     scrollToProject(projectIndex)
   }
@@ -185,7 +321,8 @@ function showMoreProjects() {
   mobileVisibleCount.value = mobileVisibleCount.value + MOBILE_PROJECTS_PER_PAGE
 }
 
-function setUpDesktopScroller() {
+function setUpDesktopScroller(library: AnimationLibrary) {
+  const gsap = library.gsap
   const desktopCount = Math.min(cardElements.value.length, DESKTOP_PROJECT_COUNT)
   const scrollState = { position: 0 }
 
@@ -224,7 +361,7 @@ function setUpDesktopScroller() {
       scrollTrigger = tween.scrollTrigger
     }
 
-    ScrollTrigger.refresh()
+    library.ScrollTrigger.refresh()
   }
 
   function handleResize() {
@@ -240,12 +377,24 @@ function setUpDesktopScroller() {
   }
 }
 
-onMounted(() => {
-  mediaQueries = gsap.matchMedia()
-  mediaQueries.add('(min-width: 768px)', setUpDesktopScroller)
+onMounted(async () => {
+  if (isMotionReduced()) {
+    return
+  }
+
+  const library = await loadAnimationLibrary()
+  if (isUnmounted) {
+    return
+  }
+
+  mediaQueries = library.gsap.matchMedia()
+  mediaQueries.add('(min-width: 768px)', () => {
+    return setUpDesktopScroller(library)
+  })
 })
 
 onUnmounted(() => {
+  isUnmounted = true
   if (mediaQueries !== null) {
     mediaQueries.revert()
   }
@@ -256,9 +405,9 @@ onUnmounted(() => {
   <section
       id="work"
       ref="sectionElement"
-      class="relative z-10 w-full pt-20 pb-12 md:flex md:h-screen md:flex-col md:justify-center md:overflow-hidden md:p-0 md:pt-16 md:[--design-pixel:min(calc(100vw/1920),calc(100vh/1080))]"
+      class="relative z-10 w-full pt-20 pb-12 desk:flex desk:h-screen desk:flex-col desk:justify-center desk:overflow-hidden desk:p-0 desk:pt-16 desk:[--design-pixel:min(calc(100vw/1920),calc(100vh/1080))]"
   >
-    <header class="hidden md:flex md:flex-none md:items-center md:justify-center md:pb-[calc(40*var(--design-pixel))]">
+    <header class="hidden desk:flex desk:flex-none desk:items-center desk:justify-center desk:pb-[calc(40*var(--design-pixel))]">
       <Transition
           mode="out-in"
           enter-active-class="transition duration-200"
@@ -276,35 +425,37 @@ onUnmounted(() => {
       </Transition>
     </header>
 
-    <div class="md:relative md:h-[calc(703*var(--design-pixel))] md:flex-none">
+    <div class="desk:relative desk:h-[calc(703*var(--design-pixel))] desk:flex-none">
       <div
           ref="trackElement"
-          class="flex flex-col gap-10 px-4 md:absolute md:bottom-[calc(10*var(--design-pixel))] md:left-0 md:w-max md:flex-row md:items-end md:gap-[calc(48*var(--design-pixel))] md:p-0 md:will-change-transform"
+          class="mx-auto flex max-w-[40rem] flex-col gap-10 px-4 lite-desk:grid lite-desk:max-w-none lite-desk:grid-cols-12 lite-desk:gap-x-8 lite-desk:gap-y-16 lite-desk:px-navx desk:absolute desk:max-w-none desk:bottom-[calc(10*var(--design-pixel))] desk:left-0 desk:w-max desk:flex-row desk:items-end desk:gap-[calc(48*var(--design-pixel))] desk:p-0 desk:will-change-transform"
       >
         <article
             v-for="(project, projectIndex) in projects"
             :key="project.path"
             ref="cardElements"
-            class="relative flex w-full flex-col gap-2 [--card-focus:1] md:w-[calc(492*var(--design-pixel))] md:flex-none md:gap-[calc(16*var(--design-pixel))]"
+            v-reveal
+            class="relative flex w-(--list-width) flex-col gap-2 ml-(--list-margin-left) [--card-focus:1] lite-desk:col-start-(--column-start) lite-desk:col-end-(--column-end) lite-desk:row-start-(--grid-row) lite-desk:mt-(--shift) lite-desk:ml-0 lite-desk:w-auto desk:ml-0 desk:w-[calc(492*var(--design-pixel))] desk:flex-none desk:gap-[calc(16*var(--design-pixel))]"
             :class="getCardClasses(projectIndex)"
+            :style="getScatterStyle(projectIndex)"
         >
           <div
-              class="flex items-center justify-between gap-2 md:h-[calc(36*var(--design-pixel))] md:opacity-(--card-focus)"
+              class="flex items-center justify-between gap-2 desk:h-[calc(36*var(--design-pixel))] desk:opacity-(--card-focus)"
               :class="getCardHeaderClasses(projectIndex)"
           >
-            <ul class="flex flex-wrap gap-2 md:h-full md:flex-nowrap md:gap-[calc(10*var(--design-pixel))]">
+            <ul class="flex flex-wrap gap-2 desk:h-full desk:flex-nowrap desk:gap-[calc(10*var(--design-pixel))]">
               <li v-for="tag in project.tags" :key="tag" :class="PILL_CLASSES">{{ tag }}</li>
             </ul>
             <a v-if="project.url" :href="project.url" target="_blank" rel="noopener" :class="PILL_CLASSES">
               {{ getSiteLabel(project) }}
             </a>
           </div>
-          <span class="dotted-line hidden text-accent-soft opacity-[calc(1-var(--card-focus))] md:absolute md:top-[calc(16*var(--design-pixel))] md:right-[4.7%] md:left-[4.7%] md:block md:h-[calc(26*var(--design-pixel))]" />
+          <span class="dotted-line hidden text-accent-soft opacity-[calc(1-var(--card-focus))] desk:absolute desk:top-[calc(16*var(--design-pixel))] desk:right-[4.7%] desk:left-[4.7%] desk:block desk:h-[calc(26*var(--design-pixel))]" />
 
           <NuxtLink
               :to="project.path"
               class="relative block aspect-[1054/641] overflow-hidden bg-text"
-              @click="handleCardClick($event, projectIndex)"
+              @click.capture="handleCardClick($event, projectIndex)"
           >
             <img
                 v-if="project.cover"
@@ -316,13 +467,13 @@ onUnmounted(() => {
             <span class="pointer-events-none absolute inset-0 bg-[#AEADA8]" :class="getShadeClass(project)" />
             <span
                 v-if="!project.cover"
-                class="absolute inset-0 flex items-center justify-center text-[1.4rem] tracking-[-0.04em] text-[rgb(calc(255*var(--card-focus))_calc(255*var(--card-focus))_calc(255*var(--card-focus))/0.34)] md:text-[length:calc(48*var(--design-pixel))]"
+                class="absolute inset-0 flex items-center justify-center text-[1.4rem] tracking-[-0.04em] text-[rgb(calc(255*var(--card-focus))_calc(255*var(--card-focus))_calc(255*var(--card-focus))/0.34)] desk:text-[length:calc(48*var(--design-pixel))]"
             >
               {{ project.title }}
             </span>
           </NuxtLink>
 
-          <h3 class="text-[1.4rem] text-text md:hidden">
+          <h3 class="text-[1.4rem] text-text desk:hidden">
             {{ project.title }} <span class="text-muted">[{{ project.year }}]</span>
           </h3>
         </article>
@@ -332,10 +483,10 @@ onUnmounted(() => {
     <button
         v-if="hiddenMobileCount > 0"
         type="button"
-        class="mx-auto mt-10 block cursor-pointer rounded-[0.4rem] bg-text px-[1.2rem] pt-[0.4rem] pb-[0.6rem] text-[1.2rem] text-background transition duration-300 hover:-rotate-2 hover:bg-accent active:-rotate-2 active:bg-accent md:hidden"
+        class="mx-auto mt-10 block cursor-pointer rounded-[0.4rem] bg-text px-[1.2rem] pt-[0.4rem] pb-[0.6rem] text-[1.2rem] text-background transition duration-300 hover:-rotate-2 hover:bg-accent active:-rotate-2 active:bg-accent desk:hidden"
         @click="showMoreProjects"
     >
-      show more <span class="text-muted">(+{{ nextMobileBatchCount }})</span>
+      {{ messages.projects.showMore }} <span class="text-muted">(+{{ nextMobileBatchCount }})</span>
     </button>
   </section>
 </template>

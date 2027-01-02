@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { gsap } from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
-
-gsap.registerPlugin(ScrollTrigger)
+import { joinURL } from 'ufo'
+import { loadAnimationLibrary, refreshScrollTriggers } from '~/utils/animation-library'
+import { startSmoothScroll } from '~/utils/smooth-scroll'
 
 const MINIMUM_SHOW_TIME_IN_MILLISECONDS = 800
-const FONT_TIMEOUT_IN_MILLISECONDS = 3000
+const FONT_TIMEOUT_IN_MILLISECONDS = 2500
+const LIGHT_FONT_TIMEOUT_IN_MILLISECONDS = 1000
 const PAUSE_AT_FULL_PROGRESS_IN_MILLISECONDS = 250
+const LIGHT_EXIT_DURATION_IN_MILLISECONDS = 600
+const LIGHT_EXIT_EASING = 'cubic-bezier(0.65, 0, 0.35, 1)'
 const SCROLL_KEYS = [' ', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End']
-
-const nuxtApp = useNuxtApp()
 
 const isFinished = ref(false)
 const progress = ref(0)
@@ -18,19 +18,16 @@ const panelElement = ref<HTMLElement | null>(null)
 const nameElement = ref<HTMLElement | null>(null)
 const progressElement = ref<HTMLElement | null>(null)
 
+const runtimeConfig = useRuntimeConfig()
+const { messages } = useLanguage()
+const { data: projectData } = useNuxtData('projects')
+
 const statusText = computed(() => {
   if (isFinished.value) {
     return ''
   }
-  return `Loading ${progress.value}%`
+  return `${messages.value.loader.loading} ${progress.value}%`
 })
-
-const imageModules = import.meta.glob('../assets/**/*.{png,jpg,jpeg,gif,webp,avif,svg}', {
-  eager: true,
-  query: '?url',
-  import: 'default',
-})
-const assetImageUrls = Object.values(imageModules) as string[]
 
 function wait(milliseconds: number): Promise<void> {
   return new Promise((resolve) => {
@@ -48,34 +45,26 @@ function preventScrollKeys(event: KeyboardEvent) {
   }
 }
 
-function scrollToTop() {
-  if (nuxtApp.$lenis !== null) {
-    nuxtApp.$lenis.scrollTo(0, { immediate: true, force: true })
-  }
-  window.scrollTo(0, 0)
-}
-
 function lockScroll() {
-  scrollToTop()
-  if (nuxtApp.$lenis !== null) {
-    nuxtApp.$lenis.stop()
-  }
+  window.scrollTo(0, 0)
   window.addEventListener('wheel', preventScroll, { passive: false })
   window.addEventListener('touchmove', preventScroll, { passive: false })
   window.addEventListener('keydown', preventScrollKeys)
 }
 
 function unlockScroll() {
-  if (nuxtApp.$lenis !== null) {
-    nuxtApp.$lenis.start()
-  }
   window.removeEventListener('wheel', preventScroll)
   window.removeEventListener('touchmove', preventScroll)
   window.removeEventListener('keydown', preventScrollKeys)
 }
 
-async function collectImageUrls(): Promise<string[]> {
-  const urls = new Set<string>(assetImageUrls)
+function waitForFont(timeoutInMilliseconds: number): Promise<unknown> {
+  const fontLoading = document.fonts.load('128px minute')
+  return Promise.race([fontLoading, wait(timeoutInMilliseconds)])
+}
+
+function collectImageUrls(): string[] {
+  const urls = new Set<string>()
 
   for (const image of document.images) {
     let source = image.currentSrc
@@ -87,22 +76,24 @@ async function collectImageUrls(): Promise<string[]> {
     }
   }
 
-  try {
-    const projects = await queryCollection('projects').all()
+  const projects = projectData.value
+  if (Array.isArray(projects)) {
     for (const project of projects) {
-      if (project.cover) {
-        urls.add(project.cover)
+      if (typeof project.cover === 'string' && project.cover !== '') {
+        urls.add(joinURL(runtimeConfig.app.baseURL, project.cover))
       }
     }
-  }
-  catch (error) {
-    console.warn('The loader could not read the project covers.', error)
   }
 
   return Array.from(urls)
 }
 
 async function preloadImages(urls: string[]): Promise<void> {
+  if (urls.length === 0) {
+    progress.value = 100
+    return
+  }
+
   let finishedCount = 0
 
   const imagePromises = urls.map((url) => {
@@ -140,21 +131,26 @@ function getFlightToHeroTitle(name: HTMLElement, heroTitle: HTMLElement) {
   }
 }
 
-function finishLoading(heroTitle: HTMLElement | null) {
+function finishLoading(heroTitle: HTMLElement | null, startsSmoothScroll: boolean) {
   if (heroTitle !== null) {
     heroTitle.classList.remove('invisible')
   }
   unlockScroll()
   isFinished.value = true
-  ScrollTrigger.refresh()
+
+  if (startsSmoothScroll) {
+    startSmoothScroll()
+    refreshScrollTriggers()
+  }
 }
 
-function playExitAnimation(heroTitle: HTMLElement, panel: HTMLElement, name: HTMLElement, progressLine: HTMLElement) {
+async function playFullExit(heroTitle: HTMLElement, panel: HTMLElement, name: HTMLElement, progressLine: HTMLElement) {
+  const { gsap } = await loadAnimationLibrary()
   const flight = getFlightToHeroTitle(name, heroTitle)
 
   const timeline = gsap.timeline({
     onComplete: () => {
-      finishLoading(heroTitle)
+      finishLoading(heroTitle, true)
     },
   })
 
@@ -178,7 +174,44 @@ function playExitAnimation(heroTitle: HTMLElement, panel: HTMLElement, name: HTM
   }, '<')
 }
 
-onMounted(async () => {
+async function playLightExit(panel: HTMLElement, name: HTMLElement, progressLine: HTMLElement) {
+  const options: KeyframeAnimationOptions = {
+    duration: LIGHT_EXIT_DURATION_IN_MILLISECONDS,
+    easing: LIGHT_EXIT_EASING,
+    fill: 'forwards',
+  }
+
+  name.animate([{ opacity: 1 }, { opacity: 0 }], options)
+  progressLine.animate([{ opacity: 1 }, { opacity: 0 }], options)
+  const panelAnimation = panel.animate([
+    { clipPath: 'inset(0% 0% 0% 0%)' },
+    { clipPath: 'inset(0% 0% 100% 0%)' },
+  ], options)
+
+  await panelAnimation.finished
+  finishLoading(null, false)
+}
+
+async function runLightLoader() {
+  lockScroll()
+  await waitForFont(LIGHT_FONT_TIMEOUT_IN_MILLISECONDS)
+  progress.value = 100
+
+  const panel = panelElement.value
+  const name = nameElement.value
+  const progressLine = progressElement.value
+
+  if (panel === null || name === null || progressLine === null) {
+    finishLoading(null, false)
+    return
+  }
+
+  await playLightExit(panel, name, progressLine)
+}
+
+async function runFullLoader() {
+  loadAnimationLibrary()
+
   const heroTitle = document.querySelector<HTMLElement>('[data-hero-title]')
   if (heroTitle !== null) {
     heroTitle.classList.add('invisible')
@@ -187,28 +220,32 @@ onMounted(async () => {
   lockScroll()
 
   const minimumShowTime = wait(MINIMUM_SHOW_TIME_IN_MILLISECONDS)
-  const fontLoading = document.fonts.load('128px minute')
-  await Promise.race([fontLoading, wait(FONT_TIMEOUT_IN_MILLISECONDS)])
-
-  const imageUrls = await collectImageUrls()
-  await preloadImages(imageUrls)
+  await waitForFont(FONT_TIMEOUT_IN_MILLISECONDS)
+  await preloadImages(collectImageUrls())
   progress.value = 100
 
   await minimumShowTime
   await wait(PAUSE_AT_FULL_PROGRESS_IN_MILLISECONDS)
-  scrollToTop()
+  window.scrollTo(0, 0)
 
-  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const panel = panelElement.value
   const name = nameElement.value
   const progressLine = progressElement.value
 
-  if (prefersReducedMotion || heroTitle === null || panel === null || name === null || progressLine === null) {
-    finishLoading(heroTitle)
+  if (heroTitle === null || panel === null || name === null || progressLine === null) {
+    finishLoading(heroTitle, true)
     return
   }
 
-  playExitAnimation(heroTitle, panel, name, progressLine)
+  await playFullExit(heroTitle, panel, name, progressLine)
+}
+
+onMounted(() => {
+  if (isMotionReduced()) {
+    runLightLoader()
+    return
+  }
+  runFullLoader()
 })
 </script>
 
@@ -219,7 +256,7 @@ onMounted(async () => {
       <div class="w-max text-text">
         <p ref="nameElement" class="text-[clamp(3rem,9vw,7rem)] leading-[0.79]">Adris Han</p>
         <p ref="progressElement" class="mt-3 flex justify-between text-[clamp(1rem,1.6vw,1.5rem)] leading-none tabular-nums">
-          <span>Loading</span>
+          <span>{{ messages.loader.loading }}</span>
           <span>{{ progress }}%</span>
         </p>
       </div>

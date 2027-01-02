@@ -1,4 +1,6 @@
 <script setup lang="ts">
+const { messages } = useLanguage()
+
 const email = 'adrianahanouskova2007@gmail.com'
 const emailLink = `mailto:${email}`
 
@@ -13,17 +15,18 @@ const socials = [
 <template>
   <footer id="contact" class="relative z-10 h-[70vh] w-full overflow-hidden bg-background text-text">
     <div class="relative mx-auto flex max-w-[60rem] flex-col items-center px-6 pt-24 pb-16 md:pt-32">
-      <p class="text-sm text-subtle">[Get in touch]</p>
+      <p v-reveal class="text-sm text-subtle">{{ messages.contact.label }}</p>
 
       <a
-          v-gsap.parallax.slower-2
+          v-parallax="-2"
+          v-reveal
           :href="emailLink"
           class="mt-2 text-center text-[clamp(1.25rem,3.2vw,2.75rem)] leading-normal break-all hover:translate-x-0.5"
       >
         {{ email }}
       </a>
 
-      <ul v-gsap.parallax.faster-1 class="mt-6 flex flex-wrap justify-center gap-3">
+      <ul v-parallax="1" v-reveal class="mt-6 flex flex-wrap justify-center gap-3">
         <li v-for="social in socials" :key="social.label">
           <a
               :href="social.url"
@@ -41,7 +44,7 @@ const socials = [
         </li>
       </ul>
 
-      <div v-gsap.parallax.slower-3 class="mt-16 h-[18rem] w-full md:h-[28rem]" aria-hidden="true" />
+      <div v-parallax="-3" class="pointer-events-none mt-16 h-[18rem] w-full md:h-[28rem]" aria-hidden="true" />
     </div>
   </footer>
 </template>

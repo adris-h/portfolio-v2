@@ -1,0 +1,61 @@
+{
+  "nav": {
+    "aboutMe": "About me",
+    "selectedWork": "Selected Work",
+    "contact": "Contact",
+    "cv": "CV",
+    "menu": "Menu",
+    "myTime": "my time",
+    "replyNote": "i reply within 24 hours (pinkie promise)",
+    "onlineNote": "usually online between 18:00 - 22:00"
+  },
+  "language": {
+    "switchLabel": "Switch language to Czech"
+  },
+  "hero": {
+    "subtitle": "[aspiring web dev/designer]",
+    "descriptionFirstLine": "My name is Adriana Hanousková actually...",
+    "descriptionSecondLine": "and I like UX/UI design."
+  },
+  "loader": {
+    "loading": "Loading"
+  },
+  "about": {
+    "tab": "ME",
+    "title": "I am Adris",
+    "description": "I’m a creative developer who designs and builds websites with personality, motion and interaction. I care about presenting a product in a way that’s easily understandable.",
+    "education": "Education",
+    "educationYears": "2024-now",
+    "hobbies": "Hobbies",
+    "hobbyList": [
+      "Bass guitar",
+      "Electric guitar",
+      "Playing games with friends (minecraft, deadlock and co-op games)",
+      "Drawing",
+      "Uncurable obsession with music"
+    ]
+  },
+  "experience": {
+    "titleFirstWord": "My",
+    "titleSecondWord": "experience"
+  },
+  "projects": {
+    "showMore": "show more",
+    "back": "← back"
+  },
+  "contact": {
+    "label": "[Get in touch]"
+  },
+  "devNotice": {
+    "text": "work in progress"
+  },
+  "effects": {
+    "label": "effects"
+  },
+  "cv": {
+    "title": "CV",
+    "imageAlt": "CV of Adriana Hanousková",
+    "download": "Download PDF",
+    "close": "Close"
+  }
+}

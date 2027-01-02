@@ -19,6 +19,22 @@
     --animate-ping: ping 1.4s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
 
+@custom-variant desk {
+    @media (width >= 48rem) {
+        html:not(.motion-off) & {
+            @slot;
+        }
+    }
+}
+
+@custom-variant lite-desk {
+    @media (width >= 48rem) {
+        html.motion-off & {
+            @slot;
+        }
+    }
+}
+
 @property --clip-l {
     syntax: "<length-percentage>";
     inherits: true;
@@ -61,6 +77,29 @@ html.lenis body {
 
 .lenis.lenis-smooth iframe {
     pointer-events: none;
+}
+
+html.motion-off {
+    scroll-behavior: auto !important;
+}
+
+html.motion-off *,
+html.motion-off *::before,
+html.motion-off *::after {
+    animation: none !important;
+}
+
+@layer base {
+    [data-reveal] {
+        transition:
+            opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+            translate 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    [data-reveal='hidden'] {
+        opacity: 0;
+        translate: 0 1.25rem;
+    }
 }
 
 ::selection {

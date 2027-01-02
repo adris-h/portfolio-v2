@@ -1,8 +1,6 @@
 <script setup lang="ts">
-import { gsap } from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
-
-gsap.registerPlugin(ScrollTrigger)
+import type { gsap as GsapInstance } from 'gsap'
+import { loadAnimationLibrary } from '~/utils/animation-library'
 
 const AFTER_PINNED_SECTIONS = -1
 const PARALLAX_BASE_DISTANCE_IN_PIXELS = 40
@@ -13,11 +11,14 @@ const experience = [
   { year: '2026', title: 'AT&T Hackathon Brno', link: { label: 'hearBy', url: '#' } },
 ]
 
+const { messages } = useLanguage()
+
 const sectionElement = ref<HTMLElement | null>(null)
 const revealElement = ref<HTMLElement | null>(null)
 let animationContext: gsap.Context | null = null
+let isUnmounted = false
 
-function createItemParallax(section: HTMLElement, item: HTMLElement, itemIndex: number) {
+function createItemParallax(gsap: typeof GsapInstance, section: HTMLElement, item: HTMLElement, itemIndex: number) {
   const distance = PARALLAX_BASE_DISTANCE_IN_PIXELS + itemIndex * PARALLAX_EXTRA_DISTANCE_PER_ITEM_IN_PIXELS
 
   gsap.fromTo(item, {
@@ -35,7 +36,7 @@ function createItemParallax(section: HTMLElement, item: HTMLElement, itemIndex: 
   })
 }
 
-function createRevealFromBeneath(section: HTMLElement, content: HTMLElement) {
+function createRevealFromBeneath(gsap: typeof GsapInstance, section: HTMLElement, content: HTMLElement) {
   gsap.fromTo(content, {
     yPercent: -100,
   }, {
@@ -52,46 +53,30 @@ function createRevealFromBeneath(section: HTMLElement, content: HTMLElement) {
   })
 }
 
-function createBadgeReveal(badge: HTMLElement) {
-  gsap.fromTo(badge, {
-    clipPath: 'inset(0% 100% 0% 0%)',
-  }, {
-    clipPath: 'inset(0% 0% 0% 0%)',
-    ease: 'none',
-    scrollTrigger: {
-      trigger: badge,
-      start: 'top 85%',
-      end: 'top 55%',
-      scrub: true,
-      refreshPriority: AFTER_PINNED_SECTIONS,
-    },
-  })
-}
-
-onMounted(() => {
-  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+onMounted(async () => {
   const section = sectionElement.value
   const content = revealElement.value
-  if (prefersReducedMotion || section === null || content === null) {
+  if (isMotionReduced() || section === null || content === null) {
+    return
+  }
+
+  const { gsap } = await loadAnimationLibrary()
+  if (isUnmounted) {
     return
   }
 
   animationContext = gsap.context(() => {
-    createRevealFromBeneath(section, content)
-
-    const badges = gsap.utils.toArray<HTMLElement>('[data-reveal]')
-    for (const badge of badges) {
-      createBadgeReveal(badge)
-    }
+    createRevealFromBeneath(gsap, section, content)
 
     const items = gsap.utils.toArray<HTMLElement>('[data-parallax-item]')
     items.forEach((item, itemIndex) => {
-      createItemParallax(section, item, itemIndex)
+      createItemParallax(gsap, section, item, itemIndex)
     })
   }, section)
 })
 
 onUnmounted(() => {
+  isUnmounted = true
   if (animationContext !== null) {
     animationContext.revert()
   }
@@ -108,17 +93,14 @@ onUnmounted(() => {
       <div class="grid-lines pointer-events-none absolute inset-0 bg-size-[6.9rem_6.9rem] text-white/6" />
 
       <div class="relative mx-auto flex max-w-[60rem] flex-col items-center px-6 py-24 md:py-32">
-        <h2 v-gsap.parallax.slower-2 class="text-center text-[clamp(3rem,7vw,6rem)] leading-normal">
-          My <span class="text-[0.9em]">experience</span>
+        <h2 v-parallax="-2" class="text-center text-[clamp(3rem,7vw,6rem)] leading-normal">
+          {{ messages.experience.titleFirstWord }} <span class="text-[0.9em]">{{ messages.experience.titleSecondWord }}</span>
         </h2>
 
         <ol class="mt-16 flex w-full flex-col gap-10 md:mt-20 md:w-[80%] md:gap-12">
-          <li v-for="item in experience" :key="item.title" data-parallax-item class="relative">
+          <li v-for="item in experience" :key="item.title" data-parallax-item v-reveal class="relative">
             <a
                 v-if="item.link"
-                v-gsap.whenVisible.from="{ opacity: 0, y: 20 }"
-                v-gsap.whenVisible.to="{ opacity: 1, y: 0 }"
-                data-reveal
                 :href="item.link.url"
                 class="absolute -top-7 right-0 grid overflow-hidden rounded-md text-sm duration-750 ease-[cubic-bezier(.19,1,.22,1)] [--clip-l:100%] [transition-property:--clip-l,scale] hover:[--clip-l:0%] hover:scale-[1.05] focus-visible:[--clip-l:0%] motion-reduce:transition-none"
             >
@@ -137,8 +119,6 @@ onUnmounted(() => {
             </a>
 
             <div
-                v-gsap.whenVisible.from="{ opacity: 0, y: 20 }"
-                v-gsap.whenVisible.to="{ opacity: 1, y: 0 }"
                 class="flex items-stretch"
             >
               <span class="flex shrink-0 items-center justify-center rounded-xl bg-accent px-5 py-2 text-[clamp(1.25rem,2.2vw,2rem)] leading-none">

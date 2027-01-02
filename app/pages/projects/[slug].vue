@@ -1,8 +1,12 @@
 <script setup lang="ts">
 const route = useRoute()
+const { messages } = useLanguage()
 
 const { data: project } = await useAsyncData(route.path, () => {
-  return queryCollection('projects').path(route.path).first()
+  if (import.meta.server || import.meta.dev) {
+    return queryCollection('projects').path(route.path).first()
+  }
+  return Promise.resolve(null)
 })
 
 if (project.value === null || project.value === undefined) {
@@ -34,7 +38,7 @@ const siteLabel = computed(() => {
 
 <template>
   <article v-if="project" class="relative z-10 mx-auto max-w-4xl px-8 pt-32 pb-24 text-text">
-    <NuxtLink to="/#work" class="text-muted duration-300 hover:text-accent">← back</NuxtLink>
+    <NuxtLink to="/#work" class="text-muted duration-300 hover:text-accent">{{ messages.projects.back }}</NuxtLink>
     <h1 class="mt-4 flex items-start gap-2 text-6xl">
       {{ project.title }}
       <span class="text-xl text-muted">[{{ project.year }}]</span>

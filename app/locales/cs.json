@@ -1,0 +1,61 @@
+{
+  "nav": {
+    "aboutMe": "O mně",
+    "selectedWork": "Vybrané práce",
+    "contact": "Kontakt",
+    "cv": "CV",
+    "menu": "Menu",
+    "myTime": "můj čas",
+    "replyNote": "odpovím do 24 hodin",
+    "onlineNote": "většinou online mezi 18:00 - 22:00"
+  },
+  "language": {
+    "switchLabel": "Přepnout jazyk do angličtiny"
+  },
+  "hero": {
+    "subtitle": "[web development/design]",
+    "descriptionFirstLine": "Jmenuju se Adriana Hanousková...",
+    "descriptionSecondLine": "a baví mě UX/UI design."
+  },
+  "loader": {
+    "loading": "Načítání"
+  },
+  "about": {
+    "tab": "JÁ",
+    "title": "Jsem Adris",
+    "description": "Jsem kreativní vývojářka, která navrhuje a tvoří weby s osobností, pohybem a interakcí. Záleží mi na tom, aby byl produkt podaný srozumitelně.",
+    "education": "Vzdělání",
+    "educationYears": "2024-dosud",
+    "hobbies": "Koníčky",
+    "hobbyList": [
+      "Basová kytara",
+      "Elektrická kytara",
+      "Hraní her s kamarády (minecraft, deadlock a kooperativní hry)",
+      "Kreslení",
+      "Hudba!!!"
+    ]
+  },
+  "experience": {
+    "titleFirstWord": "Moje",
+    "titleSecondWord": "zkušenosti"
+  },
+  "projects": {
+    "showMore": "zobrazit další",
+    "back": "← zpět"
+  },
+  "contact": {
+    "label": "[Kontaktujte mě]"
+  },
+  "devNotice": {
+    "text": "rozpracováno"
+  },
+  "effects": {
+    "label": "efekty"
+  },
+  "cv": {
+    "title": "CV",
+    "imageAlt": "Životopis Adriany Hanouskové",
+    "download": "Stáhnout PDF",
+    "close": "Zavřít"
+  }
+}
